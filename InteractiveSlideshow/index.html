@@ -1,0 +1,285 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Project: Interactive slideshow</title>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.1.4/jquery.min.js"></script>
+
+    <style>
+      body {
+        margin: 0;
+        background: black;
+        font-family: Georgia, serif;
+        overflow: hidden;
+      }
+
+      #title {
+        position: relative;
+        z-index: 999;
+        color: gold;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        font-size: 3em;
+        text-align: center;
+        background-color: rgb(92, 45, 17);
+        padding-bottom: 5px;
+      }
+
+      .scene {
+        position: fixed;
+        inset: 0;
+        transform-origin: 50% 90%;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .wikiLink {
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      canvas {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+      }
+
+      .playerArea {
+        position: absolute;
+        top: 120px;
+        width: 100%;
+        text-align: center;
+        color: #3b2415;
+      }
+
+      .playerImage {
+        width: 600px;
+        max-width: 120vw;
+        height: 400px;
+        object-fit: contain;
+        background: rgba(255, 255, 255, 0.6);
+      }
+
+      .playerDescription {
+        display: inline-block;
+        background: rgba(255, 255, 255, 0.6);
+        padding: 10px;
+        border-radius: 10px;
+        border: gold 2px solid;
+      }
+
+      .wikiLink {
+        display: inline-block;
+        color: gold;
+        background: rgb(92, 45, 17);
+        padding: 8px 12px;
+        border-radius: 6px;
+        text-decoration: none;
+      }
+
+      .wikiLink:hover {
+        background: #80552e;
+      }
+
+      #queen {
+        position: fixed;
+        z-index: 5;
+        height: 20vh;
+        left: 50%;
+        bottom: -6vh;
+        transform: translateX(-50%);
+        object-fit: contain;
+        cursor: pointer;
+        filter: drop-shadow(3px 5px 4px rgba(0, 0, 0, 0.4));
+      }
+
+      @media (max-width: 500px) {
+        .playerImage {
+          height: 150px;
+        }
+
+        #queen {
+          width: 120px;
+          height: 24vh;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1 id="title">Famous Chess Players</h1>
+
+    <div id="scene1" class="scene">
+      <canvas></canvas>
+      <div class="playerArea">
+        <section class="playerDescription">
+          <img class="playerImage" src="images/gotham_chess.png" />
+          <h2 class="playerName"></h2>
+          <p class="playerRating"></p>
+          <a class="wikiLink" target="_blank" rel="noopener noreferrer"
+            >More Info</a
+          >
+        </section>
+      </div>
+    </div>
+
+    <div id="scene2" class="scene" style="opacity: 0">
+      <canvas></canvas>
+      <div class="playerArea">
+        <section class="playerDescription">
+          <img class="playerImage" src="images/gotham_chess.png" />
+          <h2 class="playerName"></h2>
+          <p class="playerRating"></p>
+          <a class="wikiLink" target="_blank" rel="noopener noreferrer"
+            >More Info</a
+          >
+        </section>
+      </div>
+    </div>
+
+    <img id="queen" src="images/queen.png" />
+
+    <script>
+      $(function () {
+        var players = [
+          [
+            "Levy Rozman (Gotham Chess)",
+            "images/gotham_chess.png",
+            "FIDE Rating: 2318",
+            "https://en.wikipedia.org/wiki/Levy_Rozman",
+          ],
+          [
+            "Magnus Carlsen",
+            "images/magnus_carlsen.png",
+            "FIDE Rating: 2804",
+            "https://en.wikipedia.org/wiki/Magnus_Carlsen",
+          ],
+          [
+            "Mikhail Tal",
+            "images/mikhail_tal.png",
+            "1936-1992",
+            "https://en.wikipedia.org/wiki/Mikhail_Tal",
+          ],
+          [
+            "Hikaru Nakamura",
+            "images/hikaru.png",
+            "FIDE Rating: 2792",
+            "https://en.wikipedia.org/wiki/Hikaru_Nakamura",
+          ],
+          [
+            "Bobby Fischer",
+            "images/bobby.png",
+            "1943-2008",
+            "https://en.wikipedia.org/wiki/Bobby_Fischer",
+          ],
+          [
+            "Garry Kasparov",
+            "images/garry.png",
+            "FIDE Rating: 2812 (inactive)",
+            "https://en.wikipedia.org/wiki/Garry_Kasparov",
+          ],
+          [
+            "Javohir Sindarov",
+            "images/sindarov.png",
+            "FIDE Rating: 2782",
+            "https://en.wikipedia.org/wiki/Javohir_Sindarov",
+          ],
+          [
+            "Paul Morphy",
+            "images/paul.png",
+            "1837-1884",
+            "https://en.wikipedia.org/wiki/Paul_Morphy",
+          ],
+        ];
+
+        var index = 0;
+        var busy = false;
+        var active = $("#scene1");
+        var next = $("#scene2");
+
+        function drawLine(scene) {
+          var canvas = scene.find("canvas")[0];
+          var ctx = canvas.getContext("2d");
+
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+
+          var square = 105;
+          var x = canvas.width / 2 - square / 2;
+          var y = canvas.height;
+          var colors = ["#f0d9b5", "#ffffff"];
+
+          for (var i = 0; i < 8; i++) {
+            ctx.fillStyle = colors[i % 2];
+            ctx.fillRect(x, y - (i + 1) * square, square, square);
+          }
+        }
+
+        function updatePlayer(scene, player) {
+          scene.find(".playerImage").attr("src", player[1]);
+          scene.find(".playerName").text(player[0]);
+          scene.find(".playerRating").text(player[2]);
+
+          scene.find(".wikiLink").attr("href", player[3]).toggle(!!player[3]);
+        }
+
+        // Load the first player's information into both scenes
+        updatePlayer(active, players[index]);
+        updatePlayer(next, players[index]);
+
+        function changePlayer() {
+          if (busy) return;
+          busy = true;
+
+          index = (index + 1) % players.length;
+          updatePlayer(next, players[index]);
+
+          next.css({
+            zIndex: 2,
+            transition: "none",
+            transform: "rotate(-45deg)",
+            opacity: 0,
+          });
+
+          active.css({ zIndex: 1 });
+
+          next[0].offsetHeight;
+
+          active.css({
+            transition: "transform 1s ease-in-out, opacity 1s ease-in-out",
+            transform: "rotate(45deg)",
+            opacity: 0,
+          });
+
+          next.css({
+            transition: "transform 1s ease-in-out, opacity 1s ease-in-out",
+            transform: "rotate(0deg)",
+            opacity: 1,
+          });
+
+          setTimeout(function () {
+            active.css({
+              transition: "none",
+              transform: "rotate(-45deg)",
+              opacity: 0,
+            });
+
+            var temp = active;
+            active = next;
+            next = temp;
+
+            busy = false;
+          }, 1000);
+        }
+
+        drawLine(active);
+        drawLine(next);
+
+        $("#queen").click(changePlayer);
+
+        $(window).resize(function () {
+          drawLine(active);
+          drawLine(next);
+        });
+      });
+    </script>
+  </body>
+</html>
